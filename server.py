@@ -56,6 +56,7 @@ Endpoints (JSON):
     GET /api/accounting/reports/ledger-balance?company_id=&ledger_id=
     GET /api/accounting/reports/bill-outstanding?company_id=&ledger_id=
     GET /api/accounting/reports/sales-profit?company_id=&voucher_id=
+    GET /api/accounting/gstin-lookup?company_id=&gstin=   (looks up a GSTIN via MastersIndia/movesure.io)
     GET /api/accounting/reports/profit-loss?company_id=&from=&to=
     GET /api/accounting/reports/hsn-summary?company_id=&from=&to=&type=   (type: sales|purchase, default sales)
 """
@@ -66,7 +67,7 @@ from urllib.parse import parse_qs, urlparse
 import supabase
 from config import ALLOWED_ORIGINS, HOST, PORT
 from errors import ApiError
-from services import auth_service, company_service, contact_service, notification_service
+from services import auth_service, company_service, contact_service, notification_service, gstin_service
 from services.accounting.masters import (
     account_groups_service, batches_service, financial_years_service, godowns_service,
     item_groups_service, items_service, ledgers_service, units_service,
@@ -211,6 +212,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/api/accounting/reports/ledger-balance"): self.report_ledger_balance,
             ("GET", "/api/accounting/reports/bill-outstanding"): self.report_bill_outstanding,
             ("GET", "/api/accounting/reports/sales-profit"): self.report_sales_profit,
+            ("GET", "/api/accounting/gstin-lookup"): self.gstin_lookup,
             ("GET", "/api/accounting/reports/profit-loss"): self.report_profit_loss,
             ("GET", "/api/accounting/reports/hsn-summary"): self.report_hsn_summary,
             ("GET", "/api/accounting/reports/ledger-transactions"): self.report_ledger_transactions,
@@ -610,6 +612,12 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         rows = reports_service.sales_profit(user["id"], q.get("company_id", ""), q.get("voucher_id"))
         return 200, {"sales_profit": rows}
+
+    def gstin_lookup(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        q = self._query()
+        result = gstin_service.lookup(user["id"], q.get("company_id", ""), q.get("gstin", ""))
+        return 200, {"gstin_details": result}
 
     def report_profit_loss(self):
         user, _ = auth_service.authenticate(self._bearer())
