@@ -30,6 +30,7 @@ Endpoints (JSON):
     /api/accounting/financial-years[/close]
     /api/accounting/account-groups[/update]
     /api/accounting/ledgers[/update]
+    POST /api/accounting/ledgers/delete   {company_id, id}  only if never used on a voucher — permanent, not reversible
     /api/accounting/units[/update]
     /api/accounting/item-groups[/update]
     /api/accounting/items[/update]
@@ -168,6 +169,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", "/api/accounting/ledgers"): self.create_ledger,
             ("GET", "/api/accounting/ledgers"): self.list_ledgers,
             ("POST", "/api/accounting/ledgers/update"): self.update_ledger,
+            ("POST", "/api/accounting/ledgers/delete"): self.delete_ledger,
 
             ("POST", "/api/accounting/units"): self.create_accounting_unit,
             ("GET", "/api/accounting/units"): self.list_accounting_units,
@@ -409,6 +411,12 @@ class Handler(BaseHTTPRequestHandler):
         d = self._json()
         ledger = ledgers_service.update(user["id"], d.get("company_id"), d.get("id"), d)
         return 200, {"ledger": ledger}
+
+    def delete_ledger(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        result = ledgers_service.delete_permanent(user["id"], d.get("company_id"), d.get("id"))
+        return 200, result
 
     # -- accounting masters: units
     def create_accounting_unit(self):
