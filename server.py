@@ -60,6 +60,7 @@ Endpoints (JSON):
     GET /api/accounting/gstin-lookup?company_id=&gstin=   (looks up a GSTIN via MastersIndia/movesure.io)
     GET /api/accounting/reports/item-last-rates?company_id=   (per item: last sale rate, last purchase rate)
     GET /api/accounting/reports/stock-balance-as-of?company_id=&date=   (per item: stock balance as it stood on that date)
+    GET /api/accounting/reports/next-purchase-after?company_id=&date=   (per item: earliest purchase bill dated after that date, if any)
     GET /api/accounting/reports/profit-loss?company_id=&from=&to=
     GET /api/accounting/reports/hsn-summary?company_id=&from=&to=&type=   (type: sales|purchase, default sales)
 """
@@ -219,6 +220,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/api/accounting/gstin-lookup"): self.gstin_lookup,
             ("GET", "/api/accounting/reports/item-last-rates"): self.report_item_last_rates,
             ("GET", "/api/accounting/reports/stock-balance-as-of"): self.report_stock_balance_as_of,
+            ("GET", "/api/accounting/reports/next-purchase-after"): self.report_next_purchase_after,
             ("GET", "/api/accounting/reports/profit-loss"): self.report_profit_loss,
             ("GET", "/api/accounting/reports/hsn-summary"): self.report_hsn_summary,
             ("GET", "/api/accounting/reports/ledger-transactions"): self.report_ledger_transactions,
@@ -641,6 +643,12 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         rows = reports_service.stock_balance_as_of(user["id"], q.get("company_id", ""), q.get("date", ""))
         return 200, {"stock_balance_as_of": rows}
+
+    def report_next_purchase_after(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        q = self._query()
+        rows = reports_service.next_purchase_after(user["id"], q.get("company_id", ""), q.get("date", ""))
+        return 200, {"next_purchase_after": rows}
 
     def report_profit_loss(self):
         user, _ = auth_service.authenticate(self._bearer())

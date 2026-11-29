@@ -129,6 +129,17 @@ def stock_balance_as_of(user_id, company_id, as_of_date):
     return supabase.rpc("report_stock_balance_as_of", {"p_company_id": company_id, "p_as_of": as_of_date})
 
 
+def next_purchase_after(user_id, company_id, as_of_date):
+    """For each item, the earliest active purchase dated strictly AFTER
+    as_of_date (migration 030) — names exactly which purchase bill backfilled
+    an item's stock, for the backdated-sale warning to point to."""
+    require_member(user_id, company_id)
+    as_of_date = str(as_of_date or "")
+    if not as_of_date:
+        raise ApiError(400, "date is required")
+    return supabase.rpc("report_next_purchase_after", {"p_company_id": company_id, "p_as_of": as_of_date})
+
+
 def item_last_rates(user_id, company_id):
     """Per item, the rate on the most recent active sale and the most
     recent active purchase (migration 028's v_item_last_rates) — lets the
