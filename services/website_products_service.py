@@ -12,6 +12,10 @@ from services.company_service import require_manager, require_member
 COLS = "id,company_id,title,description,category,image_url,is_active,sort_order,created_at,updated_at"
 FIELDS = ("title", "description", "category", "image_url", "is_active", "sort_order")
 
+# Supabase Storage bucket ids are case-sensitive in the API path — the
+# actual bucket is named "DUMP" (all caps), not "dump".
+STORAGE_BUCKET = "DUMP"
+
 
 def _payload(data):
     return {f: data[f] for f in FIELDS if f in data}
@@ -77,4 +81,4 @@ def upload_image(user_id, company_id, filename, content_type, data):
         raise ApiError(413, "Image too large (max 8MB)")
     safe_name = "".join(c for c in (filename or "image") if c.isalnum() or c in "._-") or "image"
     path = f"website-products/{company_id}/{uuid.uuid4().hex}-{safe_name}"
-    return {"url": supabase.upload_file("dump", path, data, content_type or "application/octet-stream")}
+    return {"url": supabase.upload_file(STORAGE_BUCKET, path, data, content_type or "application/octet-stream")}
