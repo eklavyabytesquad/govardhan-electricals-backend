@@ -117,6 +117,16 @@ def hsn_summary(user_id, company_id, date_from, date_to, voucher_type="sales"):
     })
 
 
+def item_last_rates(user_id, company_id):
+    """Per item, the rate on the most recent active sale and the most
+    recent active purchase (migration 028's v_item_last_rates) — lets the
+    voucher form auto-fill a line's Rate with what was actually charged/
+    paid last time, and show the last purchase rate as a cost reference
+    while pricing a sale."""
+    require_member(user_id, company_id)
+    return supabase.select("v_item_last_rates", {"company_id": f"eq.{company_id}"})
+
+
 def sales_daily(user_id, company_id, days=14):
     """Daily sales totals for the last N days (migration 014) — the
     dashboard's "today's sales" tile and trend graph both read this. Days

@@ -58,6 +58,7 @@ Endpoints (JSON):
     GET /api/accounting/reports/bill-outstanding?company_id=&ledger_id=
     GET /api/accounting/reports/sales-profit?company_id=&voucher_id=
     GET /api/accounting/gstin-lookup?company_id=&gstin=   (looks up a GSTIN via MastersIndia/movesure.io)
+    GET /api/accounting/reports/item-last-rates?company_id=   (per item: last sale rate, last purchase rate)
     GET /api/accounting/reports/profit-loss?company_id=&from=&to=
     GET /api/accounting/reports/hsn-summary?company_id=&from=&to=&type=   (type: sales|purchase, default sales)
 """
@@ -215,6 +216,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/api/accounting/reports/bill-outstanding"): self.report_bill_outstanding,
             ("GET", "/api/accounting/reports/sales-profit"): self.report_sales_profit,
             ("GET", "/api/accounting/gstin-lookup"): self.gstin_lookup,
+            ("GET", "/api/accounting/reports/item-last-rates"): self.report_item_last_rates,
             ("GET", "/api/accounting/reports/profit-loss"): self.report_profit_loss,
             ("GET", "/api/accounting/reports/hsn-summary"): self.report_hsn_summary,
             ("GET", "/api/accounting/reports/ledger-transactions"): self.report_ledger_transactions,
@@ -626,6 +628,11 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         result = gstin_service.lookup(user["id"], q.get("company_id", ""), q.get("gstin", ""))
         return 200, {"gstin_details": result}
+
+    def report_item_last_rates(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        company_id = self._query().get("company_id", "")
+        return 200, {"item_last_rates": reports_service.item_last_rates(user["id"], company_id)}
 
     def report_profit_loss(self):
         user, _ = auth_service.authenticate(self._bearer())
