@@ -57,6 +57,12 @@ Endpoints (JSON):
     GET /api/accounting/reports/ledger-balance?company_id=&ledger_id=
     GET /api/accounting/reports/bill-outstanding?company_id=&ledger_id=
     GET /api/accounting/reports/sales-profit?company_id=&voucher_id=
+
+  Website showcase (public marketing site, editable from the dashboard):
+    /api/website/products[/update]   {company_id, title, description?, category?, image_url?, is_active?, sort_order?}
+    POST /api/website/products/delete   {company_id, id}
+    POST /api/website/products/upload-image?company_id=&filename=   raw image bytes as the body -> {url}
+    GET  /api/public/website-products   no auth — every active product, every company
     GET /api/accounting/gstin-lookup?company_id=&gstin=   (looks up a GSTIN via MastersIndia/movesure.io)
     GET /api/accounting/reports/item-last-rates?company_id=   (per item: last sale rate, last purchase rate)
     GET /api/accounting/reports/stock-balance-as-of?company_id=&date=   (per item: stock balance as it stood on that date)
@@ -71,7 +77,7 @@ from urllib.parse import parse_qs, urlparse
 import supabase
 from config import ALLOWED_ORIGINS, HOST, PORT
 from errors import ApiError
-from services import auth_service, company_service, contact_service, notification_service, gstin_service
+from services import auth_service, company_service, contact_service, notification_service, gstin_service, website_products_service
 from services.accounting.masters import (
     account_groups_service, batches_service, financial_years_service, godowns_service,
     item_groups_service, items_service, ledgers_service, units_service,
@@ -225,6 +231,14 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/api/accounting/reports/hsn-summary"): self.report_hsn_summary,
             ("GET", "/api/accounting/reports/ledger-transactions"): self.report_ledger_transactions,
             ("GET", "/api/accounting/reports/sales-daily"): self.report_sales_daily,
+
+            # -- website showcase (public marketing site, editable from the dashboard)
+            ("POST", "/api/website/products"): self.create_website_product,
+            ("GET", "/api/website/products"): self.list_website_products,
+            ("POST", "/api/website/products/update"): self.update_website_product,
+            ("POST", "/api/website/products/delete"): self.delete_website_product,
+            ("POST", "/api/website/products/upload-image"): self.upload_website_product_image,
+            ("GET", "/api/public/website-products"): self.public_website_products,
         }
         try:
             handler = routes.get((method, self.path.split("?")[0].rstrip("/")))
@@ -673,6 +687,47 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         rows = reports_service.sales_daily(user["id"], q.get("company_id", ""), q.get("days", 14))
         return 200, {"sales_daily": rows}
+
+    # -- website showcase products
+    def create_website_product(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        product = website_products_service.create(user["id"], d.get("company_id"), d)
+        return 201, {"product": product}
+
+    def list_website_products(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        company_id = self._query().get("company_id", "")
+        return 200, {"products": website_products_service.list_for_company(user["id"], company_id)}
+
+    def update_website_product(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        product = website_products_service.update(user["id"], d.get("company_id"), d.get("id"), d)
+        return 200, {"product": product}
+
+    def delete_website_product(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        result = website_products_service.delete_permanent(user["id"], d.get("company_id"), d.get("id"))
+        return 200, result
+
+    def upload_website_product_image(self):
+        # Raw file bytes in the body, not JSON — read straight off the
+        # socket instead of going through _json(), with its own size cap.
+        user, _ = auth_service.authenticate(self._bearer())
+        q = self._query()
+        length = int(self.headers.get("Content-Length", 0))
+        if length > 9_000_000:
+            raise ApiError(413, "File too large (max 8MB)")
+        data = self.rfile.read(length) if length else b""
+        content_type = self.headers.get("Content-Type", "application/octet-stream")
+        result = website_products_service.upload_image(user["id"], q.get("company_id", ""), q.get("filename", ""), content_type, data)
+        return 200, result
+
+    def public_website_products(self):
+        # No auth on purpose — this backs the public home/Products pages.
+        return 200, {"products": website_products_service.list_public()}
 
 
 if __name__ == "__main__":

@@ -94,6 +94,30 @@ def delete(table, filters):
     return _request("DELETE", table, filters)
 
 
+def upload_file(bucket, path, data, content_type="application/octet-stream"):
+    """Uploads raw bytes to Supabase Storage (not PostgREST — a separate
+    REST API at /storage/v1) and returns its public URL. Assumes the bucket
+    is public; a private bucket would need a signed URL instead, which
+    nothing here currently generates."""
+    url = f"{SUPABASE_URL}/storage/v1/object/{bucket}/{path}"
+    headers = {"apikey": API_KEY, "Content-Type": content_type, "x-upsert": "true"}
+    if API_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {API_KEY}"
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            res.read()
+    except urllib.error.HTTPError as e:
+        try:
+            err = json.loads(e.read())
+        except Exception:
+            err = {}
+        raise SupabaseError(e.code, err.get("message") or f"Storage upload failed ({e.code})", err.get("error"))
+    except urllib.error.URLError as e:
+        raise SupabaseError(503, f"Cannot reach Supabase Storage: {e.reason}")
+    return f"{SUPABASE_URL}/storage/v1/object/public/{bucket}/{path}"
+
+
 def _is_secret_key(key):
     if key.startswith("sb_secret_"):
         return True
