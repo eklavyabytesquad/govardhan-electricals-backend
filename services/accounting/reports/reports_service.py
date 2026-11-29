@@ -99,17 +99,21 @@ def profit_and_loss(user_id, company_id, date_from, date_to):
     })
 
 
-def hsn_summary(user_id, company_id, date_from, date_to):
-    """HSN-wise sales summary (migration 024) for a date range — HSN code,
+def hsn_summary(user_id, company_id, date_from, date_to, voucher_type="sales"):
+    """HSN-wise summary (migrations 024, 025) for a date range — HSN code,
     GST rate, qty, taxable value, and tax split, grouped the way GSTR-1's
-    HSN Summary table expects."""
+    HSN Summary table expects. voucher_type is 'sales' (default) or
+    'purchase' — purchase vouchers carry their quantity in qty_in rather
+    than qty_out, which the RPC itself accounts for."""
     require_member(user_id, company_id)
     date_from = str(date_from or "")
     date_to = str(date_to or "")
     if not date_from or not date_to:
         raise ApiError(400, "from and to dates are required")
+    if voucher_type not in ("sales", "purchase"):
+        raise ApiError(400, "type must be 'sales' or 'purchase'")
     return supabase.rpc("report_hsn_summary", {
-        "p_company_id": company_id, "p_from": date_from, "p_to": date_to,
+        "p_company_id": company_id, "p_from": date_from, "p_to": date_to, "p_type": voucher_type,
     })
 
 

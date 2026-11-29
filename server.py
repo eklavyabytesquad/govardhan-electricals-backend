@@ -55,7 +55,7 @@ Endpoints (JSON):
     GET /api/accounting/reports/bill-outstanding?company_id=&ledger_id=
     GET /api/accounting/reports/sales-profit?company_id=&voucher_id=
     GET /api/accounting/reports/profit-loss?company_id=&from=&to=
-    GET /api/accounting/reports/hsn-summary?company_id=&from=&to=
+    GET /api/accounting/reports/hsn-summary?company_id=&from=&to=&type=   (type: sales|purchase, default sales)
 """
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -604,7 +604,7 @@ class Handler(BaseHTTPRequestHandler):
     def report_hsn_summary(self):
         user, _ = auth_service.authenticate(self._bearer())
         q = self._query()
-        rows = reports_service.hsn_summary(user["id"], q.get("company_id", ""), q.get("from", ""), q.get("to", ""))
+        rows = reports_service.hsn_summary(user["id"], q.get("company_id", ""), q.get("from", ""), q.get("to", ""), q.get("type", "sales"))
         return 200, {"hsn_summary": rows}
 
     def report_ledger_transactions(self):
