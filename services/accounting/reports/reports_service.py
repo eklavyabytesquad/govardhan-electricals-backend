@@ -117,6 +117,18 @@ def hsn_summary(user_id, company_id, date_from, date_to, voucher_type="sales"):
     })
 
 
+def stock_balance_as_of(user_id, company_id, as_of_date):
+    """Stock balance per item as it stood on a given date (migration 029) —
+    used to warn when a backdated sale is earlier than the item's own
+    purchases, which the all-time stock-balance check can't catch once a
+    later purchase has topped the item back up."""
+    require_member(user_id, company_id)
+    as_of_date = str(as_of_date or "")
+    if not as_of_date:
+        raise ApiError(400, "date is required")
+    return supabase.rpc("report_stock_balance_as_of", {"p_company_id": company_id, "p_as_of": as_of_date})
+
+
 def item_last_rates(user_id, company_id):
     """Per item, the rate on the most recent active sale and the most
     recent active purchase (migration 028's v_item_last_rates) — lets the
