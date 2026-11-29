@@ -54,6 +54,7 @@ Endpoints (JSON):
     GET /api/accounting/reports/ledger-balance?company_id=&ledger_id=
     GET /api/accounting/reports/bill-outstanding?company_id=&ledger_id=
     GET /api/accounting/reports/sales-profit?company_id=&voucher_id=
+    GET /api/accounting/reports/profit-loss?company_id=&from=&to=
 """
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -205,6 +206,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/api/accounting/reports/ledger-balance"): self.report_ledger_balance,
             ("GET", "/api/accounting/reports/bill-outstanding"): self.report_bill_outstanding,
             ("GET", "/api/accounting/reports/sales-profit"): self.report_sales_profit,
+            ("GET", "/api/accounting/reports/profit-loss"): self.report_profit_loss,
             ("GET", "/api/accounting/reports/ledger-transactions"): self.report_ledger_transactions,
             ("GET", "/api/accounting/reports/sales-daily"): self.report_sales_daily,
         }
@@ -590,6 +592,12 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         rows = reports_service.sales_profit(user["id"], q.get("company_id", ""), q.get("voucher_id"))
         return 200, {"sales_profit": rows}
+
+    def report_profit_loss(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        q = self._query()
+        result = reports_service.profit_and_loss(user["id"], q.get("company_id", ""), q.get("from", ""), q.get("to", ""))
+        return 200, {"profit_loss": result}
 
     def report_ledger_transactions(self):
         user, _ = auth_service.authenticate(self._bearer())

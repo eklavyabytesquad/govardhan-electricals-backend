@@ -85,6 +85,20 @@ def ledger_transactions(user_id, company_id, ledger_id):
     )
 
 
+def profit_and_loss(user_id, company_id, date_from, date_to):
+    """Date-ranged Profit & Loss (migration 022) — opening/closing stock and
+    all the Trading/P&L account totals computed properly for [date_from,
+    date_to], not the all-time, opening-stock-assumed-zero approximation."""
+    require_member(user_id, company_id)
+    date_from = str(date_from or "")
+    date_to = str(date_to or "")
+    if not date_from or not date_to:
+        raise ApiError(400, "from and to dates are required")
+    return supabase.rpc("report_profit_and_loss", {
+        "p_company_id": company_id, "p_from": date_from, "p_to": date_to,
+    })
+
+
 def sales_daily(user_id, company_id, days=14):
     """Daily sales totals for the last N days (migration 014) — the
     dashboard's "today's sales" tile and trend graph both read this. Days
