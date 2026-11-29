@@ -48,3 +48,26 @@ def update(user_id, company_id, item_id, data):
     if not rows:
         raise ApiError(404, "Item not found")
     return rows[0]
+
+
+def delete_permanent(user_id, company_id, item_id):
+    """Permanently removes an item — a real SQL DELETE, only possible when
+    it's never been used on any voucher (voucher_items.item_id is
+    ON DELETE RESTRICT, migration 010), so Postgres itself refuses it
+    otherwise. Archiving (is_active=false, via update()) stays the normal
+    way to retire an item that HAS been used — this is for one added by
+    mistake or a pure duplicate that never actually got billed."""
+    require_manager(user_id, company_id)
+    item_id = str(item_id or "")
+    if not item_id:
+        raise ApiError(400, "id is required")
+    rows = supabase.select("items", {"id": f"eq.{item_id}", "company_id": f"eq.{company_id}"}, "id", 1)
+    if not rows:
+        raise ApiError(404, "Item not found")
+    try:
+        supabase.delete("items", {"id": f"eq.{item_id}", "company_id": f"eq.{company_id}"})
+    except supabase.SupabaseError as e:
+        if e.code == "23503":
+            raise ApiError(409, "Can't delete — this item has been used on a voucher. Archive it instead.")
+        raise
+    return {"id": item_id, "deleted": True}

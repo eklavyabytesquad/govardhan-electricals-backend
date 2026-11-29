@@ -33,6 +33,7 @@ Endpoints (JSON):
     /api/accounting/units[/update]
     /api/accounting/item-groups[/update]
     /api/accounting/items[/update]
+    POST /api/accounting/items/delete   {company_id, id}  only if the item was never used on a voucher — permanent, not reversible
     /api/accounting/godowns[/update]
     /api/accounting/batches[/update]
     /api/accounting/voucher-types[/update]
@@ -45,6 +46,7 @@ Endpoints (JSON):
     POST /api/accounting/vouchers/update       {company_id, id, items?, ledger_entries?, bill_allocations?, ...}  only an active voucher
     POST /api/accounting/vouchers/cancel       {company_id, id, reason?}
     POST /api/accounting/vouchers/delete       {company_id, id}  only a cancelled voucher — permanent, not reversible
+    POST /api/accounting/vouchers/renumber     {company_id, id, voucher_no}  only an active voucher
 
   Accounting reports (services/accounting/reports/README.md):
     GET /api/accounting/reports/stock-balance?company_id=&item_id=&godown_id=
@@ -177,6 +179,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", "/api/accounting/items"): self.create_item,
             ("GET", "/api/accounting/items"): self.list_items,
             ("POST", "/api/accounting/items/update"): self.update_item,
+            ("POST", "/api/accounting/items/delete"): self.delete_item,
 
             ("POST", "/api/accounting/godowns"): self.create_godown,
             ("GET", "/api/accounting/godowns"): self.list_godowns,
@@ -198,6 +201,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", "/api/accounting/vouchers/update"): self.update_voucher,
             ("POST", "/api/accounting/vouchers/cancel"): self.cancel_voucher,
             ("POST", "/api/accounting/vouchers/delete"): self.delete_voucher,
+            ("POST", "/api/accounting/vouchers/renumber"): self.renumber_voucher,
 
             # -- accounting reports
             ("GET", "/api/accounting/reports/stock-balance"): self.report_stock_balance,
@@ -458,6 +462,12 @@ class Handler(BaseHTTPRequestHandler):
         item = items_service.update(user["id"], d.get("company_id"), d.get("id"), d)
         return 200, {"item": item}
 
+    def delete_item(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        result = items_service.delete_permanent(user["id"], d.get("company_id"), d.get("id"))
+        return 200, result
+
     # -- accounting masters: godowns
     def create_godown(self):
         user, _ = auth_service.authenticate(self._bearer())
@@ -552,6 +562,12 @@ class Handler(BaseHTTPRequestHandler):
         d = self._json()
         result = voucher_service.delete_permanent(user["id"], d.get("company_id"), d.get("id"))
         return 200, result
+
+    def renumber_voucher(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        voucher = voucher_service.renumber(user["id"], d.get("company_id"), d.get("id"), d.get("voucher_no"))
+        return 200, {"voucher": voucher}
 
     # -- accounting reports
     def report_stock_balance(self):

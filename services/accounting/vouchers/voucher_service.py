@@ -156,6 +156,27 @@ def delete_permanent(user_id, company_id, voucher_id):
     return {"id": voucher_id, "deleted": True}
 
 
+def renumber(user_id, company_id, voucher_id, new_voucher_no):
+    """Moves an active voucher to a different voucher_no (migration 026's
+    rename_voucher_number RPC), freeing its old number up for reuse later —
+    e.g. INV/0001 -> INV/0002 so INV/0001 is free to use on some other bill."""
+    require_manager(user_id, company_id)
+    voucher_id = str(voucher_id or "")
+    new_voucher_no = str(new_voucher_no or "").strip()
+    if not voucher_id or not new_voucher_no:
+        raise ApiError(400, "id and a new voucher number are required")
+    try:
+        result = supabase.rpc("rename_voucher_number", {
+            "p_company_id": company_id, "p_voucher_id": voucher_id,
+            "p_new_voucher_no": new_voucher_no, "p_user_id": user_id,
+        })
+    except supabase.SupabaseError as e:
+        if e.code == "23505" or "vouchers_unique_number_key" in (e.message or ""):
+            raise ApiError(409, f"Voucher number \"{new_voucher_no}\" is already used — pick a different number.")
+        raise
+    return get_one(user_id, company_id, result["id"])
+
+
 def get_public_sale(voucher_id):
     """NO auth — backs the public /invoice/<id> page and the QR code printed
     on sales bills. A voucher's id is effectively a random, unguessable
