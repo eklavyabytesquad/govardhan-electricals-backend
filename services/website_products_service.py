@@ -12,6 +12,8 @@ from services.company_service import require_manager, require_member
 COLS = "id,company_id,title,description,category,image_url,image_urls,price,sale_price,is_active,sort_order,created_at,updated_at"
 FIELDS = ("title", "description", "category", "image_url", "image_urls", "price", "sale_price", "is_active", "sort_order")
 
+VARIANT_COLS = "id,company_id,product_id,name,price,sale_price,sort_order,created_at,updated_at"
+
 # Supabase Storage bucket ids are case-sensitive in the API path — the
 # actual bucket is named "DUMP" (all caps), not "dump".
 STORAGE_BUCKET = "DUMP"
@@ -28,6 +30,22 @@ def _payload(data):
     return payload
 
 
+def _attach_variants(products):
+    """Nests each product's own variants (migration 035) under a
+    "variants" key — one extra query for the whole list rather than one
+    per product, same batching pattern as voucher_items on a voucher."""
+    if not products:
+        return products
+    ids = ",".join(p["id"] for p in products)
+    variants = supabase.select("website_product_variants", {"product_id": f"in.({ids})"}, VARIANT_COLS, order="sort_order.asc,created_at.asc")
+    by_product = {}
+    for v in variants:
+        by_product.setdefault(v["product_id"], []).append(v)
+    for p in products:
+        p["variants"] = by_product.get(p["id"], [])
+    return products
+
+
 def create(user_id, company_id, data):
     require_manager(user_id, company_id)
     title = str(data.get("title") or "").strip()
@@ -40,7 +58,8 @@ def create(user_id, company_id, data):
 
 def list_for_company(user_id, company_id):
     require_member(user_id, company_id)
-    return supabase.select("website_products", {"company_id": f"eq.{company_id}"}, COLS, order="sort_order.asc,created_at.desc")
+    rows = supabase.select("website_products", {"company_id": f"eq.{company_id}"}, COLS, order="sort_order.asc,created_at.desc")
+    return _attach_variants(rows)
 
 
 def update(user_id, company_id, product_id, data):
@@ -72,7 +91,53 @@ def list_public():
     """NO auth — backs the public home/Products pages. Every active row
     across every company, since this is one bespoke marketing site, not
     per-company storefronts (see migration 031's own comment)."""
-    return supabase.select("website_products", {"is_active": "eq.true"}, COLS, order="sort_order.asc,created_at.desc")
+    rows = supabase.select("website_products", {"is_active": "eq.true"}, COLS, order="sort_order.asc,created_at.desc")
+    return _attach_variants(rows)
+
+
+def create_variant(user_id, company_id, data):
+    require_manager(user_id, company_id)
+    product_id = str(data.get("product_id") or "")
+    name = str(data.get("name") or "").strip()
+    if not product_id or not name:
+        raise ApiError(400, "product_id and name are required")
+    owned = supabase.select("website_products", {"id": f"eq.{product_id}", "company_id": f"eq.{company_id}"}, "id", 1)
+    if not owned:
+        raise ApiError(404, "Product not found")
+    payload = {"company_id": company_id, "product_id": product_id, "name": name, "created_by": user_id}
+    for f in ("price", "sale_price", "sort_order"):
+        if f in data:
+            payload[f] = data[f]
+    return supabase.insert("website_product_variants", payload)
+
+
+def update_variant(user_id, company_id, variant_id, data):
+    require_manager(user_id, company_id)
+    variant_id = str(variant_id or "")
+    if not variant_id:
+        raise ApiError(400, "id is required")
+    payload = {"updated_by": user_id}
+    if "name" in data:
+        name = str(data["name"]).strip()
+        if not name:
+            raise ApiError(400, "Name is required")
+        payload["name"] = name
+    for f in ("price", "sale_price", "sort_order"):
+        if f in data:
+            payload[f] = data[f]
+    rows = supabase.update("website_product_variants", {"id": f"eq.{variant_id}", "company_id": f"eq.{company_id}"}, payload)
+    if not rows:
+        raise ApiError(404, "Variant not found")
+    return rows[0]
+
+
+def delete_variant(user_id, company_id, variant_id):
+    require_manager(user_id, company_id)
+    variant_id = str(variant_id or "")
+    if not variant_id:
+        raise ApiError(400, "id is required")
+    supabase.delete("website_product_variants", {"id": f"eq.{variant_id}", "company_id": f"eq.{company_id}"})
+    return {"id": variant_id, "deleted": True}
 
 
 def upload_image(user_id, company_id, filename, content_type, data):

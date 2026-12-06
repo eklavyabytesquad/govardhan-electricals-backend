@@ -62,7 +62,9 @@ Endpoints (JSON):
     /api/website/products[/update]   {company_id, title, description?, category?, price?, sale_price?, image_url?, image_urls?, is_active?, sort_order?}
     POST /api/website/products/delete   {company_id, id}
     POST /api/website/products/upload-image?company_id=&filename=   raw image bytes as the body -> {url}
-    GET  /api/public/website-products   no auth — every active product, every company
+    POST /api/website/products/variants[/update]   {company_id, product_id (create only), id (update only), name, price?, sale_price?, sort_order?}
+    POST /api/website/products/variants/delete   {company_id, id}
+    GET  /api/public/website-products   no auth — every active product (with its variants), every company
     GET /api/accounting/gstin-lookup?company_id=&gstin=   (looks up a GSTIN via MastersIndia/movesure.io)
     GET /api/accounting/reports/item-last-rates?company_id=   (per item: last sale rate, last purchase rate)
     GET /api/accounting/reports/stock-balance-as-of?company_id=&date=   (per item: stock balance as it stood on that date)
@@ -240,6 +242,9 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", "/api/website/products/update"): self.update_website_product,
             ("POST", "/api/website/products/delete"): self.delete_website_product,
             ("POST", "/api/website/products/upload-image"): self.upload_website_product_image,
+            ("POST", "/api/website/products/variants"): self.create_website_product_variant,
+            ("POST", "/api/website/products/variants/update"): self.update_website_product_variant,
+            ("POST", "/api/website/products/variants/delete"): self.delete_website_product_variant,
             ("GET", "/api/public/website-products"): self.public_website_products,
         }
         try:
@@ -731,6 +736,24 @@ class Handler(BaseHTTPRequestHandler):
         data = self.rfile.read(length) if length else b""
         content_type = self.headers.get("Content-Type", "application/octet-stream")
         result = website_products_service.upload_image(user["id"], q.get("company_id", ""), q.get("filename", ""), content_type, data)
+        return 200, result
+
+    def create_website_product_variant(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        variant = website_products_service.create_variant(user["id"], d.get("company_id"), d)
+        return 201, {"variant": variant}
+
+    def update_website_product_variant(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        variant = website_products_service.update_variant(user["id"], d.get("company_id"), d.get("id"), d)
+        return 200, {"variant": variant}
+
+    def delete_website_product_variant(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        d = self._json()
+        result = website_products_service.delete_variant(user["id"], d.get("company_id"), d.get("id"))
         return 200, result
 
     def public_website_products(self):
