@@ -52,7 +52,10 @@ def bill_outstanding(user_id, company_id, ledger_id=None):
     filters = {"company_id": f"eq.{company_id}"}
     if ledger_id:
         filters["ledger_id"] = f"eq.{ledger_id}"
-    return supabase.select("v_bill_outstanding", filters, order="due_date.asc")
+    # Chronological by the bill's own date (migration 037) — due_date is
+    # almost always blank, so sorting by that left the list in no
+    # meaningful order.
+    return supabase.select("v_bill_outstanding", filters, order="bill_date.asc,bill_ref.asc")
 
 
 def sales_profit(user_id, company_id, voucher_id=None):
