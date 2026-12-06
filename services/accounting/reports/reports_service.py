@@ -117,6 +117,23 @@ def hsn_summary(user_id, company_id, date_from, date_to, voucher_type="sales"):
     })
 
 
+def hsn_items(user_id, company_id, date_from, date_to, voucher_type="sales"):
+    """Item-level breakdown behind each HSN summary row (migration 033) —
+    backs the Reports page's "open this HSN to see its items, untick one
+    to exclude it from the total" feature. Same shape as hsn_summary, one
+    row per item instead of per HSN+rate."""
+    require_member(user_id, company_id)
+    date_from = str(date_from or "")
+    date_to = str(date_to or "")
+    if not date_from or not date_to:
+        raise ApiError(400, "from and to dates are required")
+    if voucher_type not in ("sales", "purchase"):
+        raise ApiError(400, "type must be 'sales' or 'purchase'")
+    return supabase.rpc("report_hsn_items", {
+        "p_company_id": company_id, "p_from": date_from, "p_to": date_to, "p_type": voucher_type,
+    })
+
+
 def stock_balance_as_of(user_id, company_id, as_of_date):
     """Stock balance per item as it stood on a given date (migration 029) —
     used to warn when a backdated sale is earlier than the item's own

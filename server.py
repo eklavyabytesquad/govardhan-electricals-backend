@@ -69,6 +69,7 @@ Endpoints (JSON):
     GET /api/accounting/reports/next-purchase-after?company_id=&date=   (per item: earliest purchase bill dated after that date, if any)
     GET /api/accounting/reports/profit-loss?company_id=&from=&to=
     GET /api/accounting/reports/hsn-summary?company_id=&from=&to=&type=   (type: sales|purchase, default sales)
+    GET /api/accounting/reports/hsn-items?company_id=&from=&to=&type=   (item-level breakdown behind each HSN row)
 """
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -229,6 +230,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/api/accounting/reports/next-purchase-after"): self.report_next_purchase_after,
             ("GET", "/api/accounting/reports/profit-loss"): self.report_profit_loss,
             ("GET", "/api/accounting/reports/hsn-summary"): self.report_hsn_summary,
+            ("GET", "/api/accounting/reports/hsn-items"): self.report_hsn_items,
             ("GET", "/api/accounting/reports/ledger-transactions"): self.report_ledger_transactions,
             ("GET", "/api/accounting/reports/sales-daily"): self.report_sales_daily,
 
@@ -675,6 +677,12 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         rows = reports_service.hsn_summary(user["id"], q.get("company_id", ""), q.get("from", ""), q.get("to", ""), q.get("type", "sales"))
         return 200, {"hsn_summary": rows}
+
+    def report_hsn_items(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        q = self._query()
+        rows = reports_service.hsn_items(user["id"], q.get("company_id", ""), q.get("from", ""), q.get("to", ""), q.get("type", "sales"))
+        return 200, {"hsn_items": rows}
 
     def report_ledger_transactions(self):
         user, _ = auth_service.authenticate(self._bearer())
