@@ -12,7 +12,7 @@ from services.company_service import require_manager, require_member
 COLS = "id,company_id,title,description,category,image_url,image_urls,price,sale_price,is_active,sort_order,created_at,updated_at"
 FIELDS = ("title", "description", "category", "image_url", "image_urls", "price", "sale_price", "is_active", "sort_order")
 
-VARIANT_COLS = "id,company_id,product_id,name,price,sale_price,sort_order,created_at,updated_at"
+VARIANT_COLS = "id,company_id,product_id,name,description,price,sale_price,image_urls,sort_order,created_at,updated_at"
 
 # Supabase Storage bucket ids are case-sensitive in the API path — the
 # actual bucket is named "DUMP" (all caps), not "dump".
@@ -105,7 +105,7 @@ def create_variant(user_id, company_id, data):
     if not owned:
         raise ApiError(404, "Product not found")
     payload = {"company_id": company_id, "product_id": product_id, "name": name, "created_by": user_id}
-    for f in ("price", "sale_price", "sort_order"):
+    for f in ("description", "price", "sale_price", "image_urls", "sort_order"):
         if f in data:
             payload[f] = data[f]
     return supabase.insert("website_product_variants", payload)
@@ -122,7 +122,7 @@ def update_variant(user_id, company_id, variant_id, data):
         if not name:
             raise ApiError(400, "Name is required")
         payload["name"] = name
-    for f in ("price", "sale_price", "sort_order"):
+    for f in ("description", "price", "sale_price", "image_urls", "sort_order"):
         if f in data:
             payload[f] = data[f]
     rows = supabase.update("website_product_variants", {"id": f"eq.{variant_id}", "company_id": f"eq.{company_id}"}, payload)
