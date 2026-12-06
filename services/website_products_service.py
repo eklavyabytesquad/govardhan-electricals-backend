@@ -9,8 +9,8 @@ import supabase
 from errors import ApiError
 from services.company_service import require_manager, require_member
 
-COLS = "id,company_id,title,description,category,image_url,is_active,sort_order,created_at,updated_at"
-FIELDS = ("title", "description", "category", "image_url", "is_active", "sort_order")
+COLS = "id,company_id,title,description,category,image_url,image_urls,price,sale_price,is_active,sort_order,created_at,updated_at"
+FIELDS = ("title", "description", "category", "image_url", "image_urls", "price", "sale_price", "is_active", "sort_order")
 
 # Supabase Storage bucket ids are case-sensitive in the API path — the
 # actual bucket is named "DUMP" (all caps), not "dump".
@@ -18,7 +18,14 @@ STORAGE_BUCKET = "DUMP"
 
 
 def _payload(data):
-    return {f: data[f] for f in FIELDS if f in data}
+    payload = {f: data[f] for f in FIELDS if f in data}
+    # image_url (used by every thumbnail/card view) stays the first photo
+    # in the gallery, kept in sync automatically whenever the frontend
+    # sends a new image_urls list without also sending image_url itself.
+    if "image_urls" in payload and "image_url" not in payload:
+        urls = payload["image_urls"] or []
+        payload["image_url"] = urls[0] if urls else None
+    return payload
 
 
 def create(user_id, company_id, data):

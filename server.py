@@ -59,7 +59,7 @@ Endpoints (JSON):
     GET /api/accounting/reports/sales-profit?company_id=&voucher_id=
 
   Website showcase (public marketing site, editable from the dashboard):
-    /api/website/products[/update]   {company_id, title, description?, category?, image_url?, is_active?, sort_order?}
+    /api/website/products[/update]   {company_id, title, description?, category?, price?, sale_price?, image_url?, image_urls?, is_active?, sort_order?}
     POST /api/website/products/delete   {company_id, id}
     POST /api/website/products/upload-image?company_id=&filename=   raw image bytes as the body -> {url}
     GET  /api/public/website-products   no auth — every active product, every company
