@@ -9,8 +9,8 @@ import supabase
 from errors import ApiError
 from services.company_service import require_manager, require_member
 
-COLS = "id,company_id,title,description,category,image_url,image_urls,price,sale_price,is_active,sort_order,created_at,updated_at"
-FIELDS = ("title", "description", "category", "image_url", "image_urls", "price", "sale_price", "is_active", "sort_order")
+COLS = "id,company_id,title,description,category,image_url,image_urls,price,sale_price,variant_label,is_active,sort_order,created_at,updated_at"
+FIELDS = ("title", "description", "category", "image_url", "image_urls", "price", "sale_price", "variant_label", "is_active", "sort_order")
 
 VARIANT_COLS = "id,company_id,product_id,name,description,price,sale_price,image_urls,sort_order,created_at,updated_at"
 
