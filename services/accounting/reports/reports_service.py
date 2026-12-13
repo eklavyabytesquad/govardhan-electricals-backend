@@ -137,6 +137,21 @@ def hsn_items(user_id, company_id, date_from, date_to, voucher_type="sales"):
     })
 
 
+def sales_b2b_party_wise(user_id, company_id, date_from, date_to):
+    """Party-wise B2B sales listing (migration 039) — one row per sale
+    voucher to a party with a GSTIN on file (same B2B rule as migration
+    038's report_hsn_summary), with its tax split and the net round-off/
+    other-charges amount already pulled off ledger_entries."""
+    require_member(user_id, company_id)
+    date_from = str(date_from or "")
+    date_to = str(date_to or "")
+    if not date_from or not date_to:
+        raise ApiError(400, "from and to dates are required")
+    return supabase.rpc("report_sales_b2b_party_wise", {
+        "p_company_id": company_id, "p_from": date_from, "p_to": date_to,
+    })
+
+
 def stock_balance_as_of(user_id, company_id, as_of_date):
     """Stock balance per item as it stood on a given date (migration 029) —
     used to warn when a backdated sale is earlier than the item's own
