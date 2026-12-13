@@ -16,6 +16,7 @@ Endpoints (JSON):
   POST /api/verify-otp       {identifier, otp}              -> {reset_token}
   POST /api/reset-password   {reset_token, new_password}
   POST /api/contact          {name, phone, message, email?}
+  GET /api/contact/enquiries?company_id=   (dashboard: list this company's contact-form submissions)
   POST /api/companies                {name, gstin?, owner_name?, number?, metadata?}  Bearer token
   GET  /api/companies                —                                   Bearer token
   POST /api/companies/members        {company_id, identifier, role?}     Bearer token
@@ -160,6 +161,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", "/api/verify-otp"): self.verify_otp,
             ("POST", "/api/reset-password"): self.reset_password,
             ("POST", "/api/contact"): self.contact,
+            ("GET", "/api/contact/enquiries"): self.list_enquiries,
             ("GET", "/api/public/invoice"): self.public_invoice,
             ("POST", "/api/companies"): self.create_company,
             ("GET", "/api/companies"): self.list_companies,
@@ -327,6 +329,11 @@ class Handler(BaseHTTPRequestHandler):
         d = self._json()
         contact_service.submit(d.get("name"), d.get("phone"), d.get("email"), d.get("message"))
         return 201, {"ok": True}
+
+    def list_enquiries(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        q = self._query()
+        return 200, {"enquiries": contact_service.list_for_company(user["id"], q.get("company_id", ""))}
 
     def public_invoice(self):
         # No auth on purpose — this is what the QR code on a printed sales
