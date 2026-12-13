@@ -52,6 +52,7 @@ Endpoints (JSON):
   Accounting reports (services/accounting/reports/README.md):
     GET /api/accounting/reports/stock-balance?company_id=&item_id=&godown_id=
     GET /api/accounting/reports/stock-value?company_id=&item_id=
+    GET /api/accounting/reports/item-history?company_id=&item_id=   (every stock-moving voucher for one item, with per-line sale profit)
     GET /api/accounting/reports/batch-expiry?company_id=&item_id=
     GET /api/accounting/reports/low-stock?company_id=
     GET /api/accounting/reports/ledger-balance?company_id=&ledger_id=
@@ -222,6 +223,7 @@ class Handler(BaseHTTPRequestHandler):
             # -- accounting reports
             ("GET", "/api/accounting/reports/stock-balance"): self.report_stock_balance,
             ("GET", "/api/accounting/reports/stock-value"): self.report_stock_value,
+            ("GET", "/api/accounting/reports/item-history"): self.report_item_history,
             ("GET", "/api/accounting/reports/batch-expiry"): self.report_batch_expiry,
             ("GET", "/api/accounting/reports/low-stock"): self.report_low_stock,
             ("GET", "/api/accounting/reports/ledger-balance"): self.report_ledger_balance,
@@ -620,6 +622,12 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         rows = reports_service.stock_value(user["id"], q.get("company_id", ""), q.get("item_id"))
         return 200, {"stock_value": rows}
+
+    def report_item_history(self):
+        user, _ = auth_service.authenticate(self._bearer())
+        q = self._query()
+        rows = reports_service.item_history(user["id"], q.get("company_id", ""), q.get("item_id", ""))
+        return 200, {"rows": rows}
 
     def report_batch_expiry(self):
         user, _ = auth_service.authenticate(self._bearer())

@@ -39,6 +39,18 @@ def low_stock(user_id, company_id):
     return supabase.select("v_low_stock", {"company_id": f"eq.{company_id}"})
 
 
+def item_history(user_id, company_id, item_id):
+    """Every stock-moving voucher one item has ever appeared on — purchase,
+    sale (with per-line profit), credit/debit note, stock transfer/
+    adjustment, opening stock, receipt/delivery note (migration 040).
+    Backs the item detail page under Items & Stock."""
+    require_member(user_id, company_id)
+    item_id = str(item_id or "")
+    if not item_id:
+        raise ApiError(400, "item_id is required")
+    return supabase.rpc("report_item_history", {"p_company_id": company_id, "p_item_id": item_id})
+
+
 def ledger_balance(user_id, company_id, ledger_id=None):
     require_member(user_id, company_id)
     filters = {"company_id": f"eq.{company_id}"}
